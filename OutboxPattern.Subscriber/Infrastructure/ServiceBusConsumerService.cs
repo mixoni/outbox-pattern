@@ -24,11 +24,18 @@ public class ServiceBusConsumerService : BackgroundService
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         var admin = new ServiceBusAdministrationClient(_opt.ConnectionString);
-        if (!await admin.TopicExistsAsync(_opt.TopicName, cancellationToken))
-            await admin.CreateTopicAsync(_opt.TopicName, cancellationToken);
 
-        if (!await admin.SubscriptionExistsAsync(_opt.TopicName, _opt.SubscriptionName, cancellationToken))
+        var topicExists = await admin.TopicExistsAsync(_opt.TopicName, cancellationToken);
+        if (!topicExists.Value)
+        {
+            await admin.CreateTopicAsync(_opt.TopicName, cancellationToken);
+        }
+
+        var subExists = await admin.SubscriptionExistsAsync(_opt.TopicName, _opt.SubscriptionName, cancellationToken);
+        if (!subExists.Value)
+        {
             await admin.CreateSubscriptionAsync(_opt.TopicName, _opt.SubscriptionName, cancellationToken);
+        }
 
         _client = new ServiceBusClient(_opt.ConnectionString);
         _processor = _client.CreateProcessor(_opt.TopicName, _opt.SubscriptionName, new ServiceBusProcessorOptions
@@ -47,6 +54,7 @@ public class ServiceBusConsumerService : BackgroundService
         await _processor.StartProcessingAsync(cancellationToken);
         await base.StartAsync(cancellationToken);
     }
+
 
     private async Task ProcessMessageAsync(ProcessMessageEventArgs args)
     {
@@ -83,6 +91,13 @@ public class ServiceBusConsumerService : BackgroundService
             await args.AbandonMessageAsync(args.Message);
         }
     }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // The processor is started in StartAsync; here we just keep the service active.
+        await Task.Delay(System.Threading.Timeout.Infinite, stoppingToken);
+    }
+
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {

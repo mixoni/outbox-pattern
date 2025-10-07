@@ -12,7 +12,13 @@ public class Order : IHasDomainEvents
         Total = total;
         CreatedOnUtc = DateTime.UtcNow;
 
-        DomainEvents.Add(new OrderCreatedIntegrationEvent(Id, CorrelationId: Guid.NewGuid()));
+        DomainEvents.Add(new OrderCreatedIntegrationEvent(
+            OrderId: Id,
+            CustomerName: CustomerName,
+            Total: Total,
+            CreatedOnUtc: CreatedOnUtc,
+            CorrelationId: Guid.NewGuid()
+        ));
     }
 
     public Guid Id { get; private set; }

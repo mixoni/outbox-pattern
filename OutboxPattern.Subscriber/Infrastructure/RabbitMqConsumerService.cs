@@ -44,16 +44,6 @@ public class RabbitMqConsumerService : BackgroundService
         return base.StartAsync(cancellationToken);
     }
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (_channel is null) throw new InvalidOperationException("Rabbit channel not initialized");
-        var consumer = new AsyncEventingBasicConsumer(_channel);
-        consumer.Received += OnReceivedAsync;
-        _channel.BasicConsume(queue: _opt.QueueName, autoAck: false, consumer: consumer);
-        _log.LogInformation("RabbitMQ consumer started on queue {Queue}", _opt.QueueName);
-        return Task.CompletedTask;
-    }
-
     private async Task OnReceivedAsync(object sender, BasicDeliverEventArgs ea)
     {
         var messageIdStr = ea.BasicProperties?.MessageId;
@@ -93,10 +83,23 @@ public class RabbitMqConsumerService : BackgroundService
         }
     }
 
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (_channel is null) throw new InvalidOperationException("Rabbit channel not initialized");
+
+        var consumer = new AsyncEventingBasicConsumer(_channel);
+        consumer.Received += OnReceivedAsync;
+        _channel.BasicConsume(queue: _opt.QueueName, autoAck: false, consumer: consumer);
+        _log.LogInformation("RabbitMQ consumer started on queue {Queue}", _opt.QueueName);
+
+        // 👇 keep the service active until it is stopped
+        return Task.Delay(System.Threading.Timeout.Infinite, stoppingToken);
+    }
+
     public override Task StopAsync(CancellationToken cancellationToken)
     {
-        try { _channel?.Close(); } catch {}
-        try { _conn?.Close(); } catch {}
+        try { _channel?.Close(); } catch { }
+        try { _conn?.Close(); } catch { }
         _channel?.Dispose();
         _conn?.Dispose();
         return base.StopAsync(cancellationToken);

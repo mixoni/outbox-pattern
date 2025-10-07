@@ -18,7 +18,7 @@ public class AppDbContext : DbContext
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.CustomerName).HasMaxLength(200);
-            e.Property(x => x.Total).HasPrecision(18,2);
+            e.Property(x => x.Total).HasPrecision(18, 2);
         });
 
         b.Entity<OutboxMessage>(e =>
@@ -32,6 +32,14 @@ public class AppDbContext : DbContext
         {
             e.HasKey(x => new { x.MessageId, x.Consumer });
             e.Property(x => x.Consumer).HasMaxLength(400);
+        });
+        
+        b.Entity<OrderReadModel>(e =>
+        {
+            e.HasKey(x => x.OrderId);
+            e.Property(x => x.CustomerName).HasMaxLength(200);
+            e.Property(x => x.Total).HasPrecision(18, 2);
+            e.ToTable("OrderReadModel");
         });
     }
 }
